@@ -1,0 +1,13 @@
+[package]
+name = "atto-dst"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Deterministic simulation primitives for Atto"
+
+[features]
+default = []
+antithesis = ["dep:antithesis_sdk"]
+
+[dependencies]
+antithesis_sdk = { version = "0.3", optional = true }
