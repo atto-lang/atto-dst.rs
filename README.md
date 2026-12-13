@@ -30,7 +30,7 @@ assert_eq!(timers.pop_next(&mut replay).unwrap(), second);
 replay.finish().unwrap();
 ```
 
-Stable decision sites and strictly increasing stable IDs are required. Replay validates the full eligible ID set and selected ID; missing, extra, malformed or changed decisions are errors. Models must stop on errors and finish successful runs. Traces are currently in-memory and versioned; no durable interchange format yet. Identical decisions do not prove identical state if the model reads uncontrolled entropy, I/O or wall time.
+Stable decision sites and strictly increasing stable IDs are required. Replay validates the full eligible ID set and selected ID; missing, extra, malformed or changed decisions are errors. Models must stop on errors and finish successful runs. Versioned traces can be persisted using `trace_codec::encode` and `trace_codec::decode`; see [the bounded wire format](docs/trace-format.md). Identical decisions do not prove identical state if the model reads uncontrolled entropy, I/O or wall time.
 
 ## Antithesis
 

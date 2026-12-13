@@ -1,0 +1,3 @@
+# Bounded timer model
+
+Run `node scripts/check-timer-model.mjs`. The checker exhaustively enumerates reachable states with up to three scheduled IDs and virtual times 0–3, checking conservation, unique IDs, pending-time bounds, nondecreasing delivery time, earliest-only delivery, and rejection atomicity. Every reachable state includes a rejection self-loop. Five deliberately invalid transition examples must be rejected. The finite model omits real concurrency, overflow beyond its bounds, runtime state, and the Rust implementation. It is an abstract bounded safety check, not a proof of refinement, liveness or compiler parity. The model uses deterministic canonical JSON state keys. See the Rust simulation integration tests for implementation-level checks.

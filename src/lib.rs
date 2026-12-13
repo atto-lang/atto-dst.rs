@@ -260,3 +260,6 @@ pub mod antithesis {
         }
     }
 }
+
+/// Bounded portable decision trace interchange.
+pub mod trace_codec;
