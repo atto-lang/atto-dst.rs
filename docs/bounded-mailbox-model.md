@@ -1,0 +1,3 @@
+# Bounded mailbox state model
+
+Run `node scripts/check-mailbox-model.mjs`. Two actors, four admitted IDs maximum, per-actor capacity two and aggregate capacity three. Exhaustively visit reachable states under send, graceful close and delivery operations, including rejection self-loops. Check admitted-message conservation, distinct IDs, routing, FIFO, count bounds and closure monotonicity. Six invalid transition controls must be rejected. The reference step defines the abstract transition relation; the independent state invariant constrains every reachable state. This is not an implementation refinement, liveness, parallel scheduling or unbounded proof. The Rust integration tests separately exercise implementation behavior.
