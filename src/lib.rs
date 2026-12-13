@@ -2,6 +2,7 @@
 //! Cooperative simulation primitives. No host scheduling or I/O is virtualized.
 
 pub mod explore;
+pub mod mailbox;
 
 use std::collections::BTreeMap;
 use std::fmt;
