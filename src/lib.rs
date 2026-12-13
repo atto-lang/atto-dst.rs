@@ -3,6 +3,7 @@
 
 pub mod explore;
 pub mod mailbox;
+pub mod mailbox;
 
 use std::collections::BTreeMap;
 use std::fmt;
