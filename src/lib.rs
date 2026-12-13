@@ -16,6 +16,8 @@ pub enum Error {
     TooManyOptions,
     NonCanonicalOptions,
     DecisionLimit,
+    InvalidSite,
+    TraceSizeLimit,
     InvalidChoice,
     UnsupportedTraceVersion,
     ReplayExhausted,
@@ -130,6 +132,7 @@ impl DecisionSource for Replay {
 pub struct Session<S> {
     source: S,
     limit: usize,
+    encoded_bytes: usize,
     trace: Trace,
 }
 
@@ -138,12 +141,15 @@ impl<S: DecisionSource> Session<S> {
         Self {
             source,
             limit,
+            encoded_bytes: 16,
             trace: Trace { version: TRACE_VERSION, decisions: Vec::new() },
         }
     }
 
     pub fn choose(&mut self, site: &str, options: &[u64]) -> Result<u64, Error> {
-        if self.trace.decisions.len() >= self.limit {
+        if self.trace.decisions.len() >= self.limit
+            || self.trace.decisions.len() >= trace_codec::MAX_TRACE_DECISIONS
+        {
             return Err(Error::DecisionLimit);
         }
         if options.is_empty() {
@@ -155,6 +161,14 @@ impl<S: DecisionSource> Session<S> {
         if options.windows(2).any(|pair| pair[0] >= pair[1]) {
             return Err(Error::NonCanonicalOptions);
         }
+        if site.is_empty() || site.len() > trace_codec::MAX_SITE_BYTES {
+            return Err(Error::InvalidSite);
+        }
+        // Header and record lengths match trace_codec's canonical v1 layout.
+        let next_bytes = self.encoded_bytes
+            .checked_add(16 + site.len() + 8 * options.len())
+            .filter(|&n| n <= trace_codec::MAX_TRACE_BYTES)
+            .ok_or(Error::TraceSizeLimit)?;
         let selected = self.source.choose(site, options)?;
         if options.binary_search(&selected).is_err() {
             return Err(Error::InvalidChoice);
@@ -164,6 +178,7 @@ impl<S: DecisionSource> Session<S> {
             options: options.to_vec(),
             selected,
         });
+        self.encoded_bytes = next_bytes;
         Ok(selected)
     }
 
