@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 //! Cooperative simulation primitives. No host scheduling or I/O is virtualized.
 
+pub mod explore;
+
 use std::collections::BTreeMap;
 use std::fmt;
 
