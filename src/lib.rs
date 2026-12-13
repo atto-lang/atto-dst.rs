@@ -259,5 +259,5 @@ pub mod antithesis {
     }
 }
 
-/// Canonical, bounded portable trace encoding.
-pub mod wire;
+/// Bounded portable decision trace interchange.
+pub mod trace_codec;

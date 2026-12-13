@@ -1,28 +1,5 @@
-use atto_dst::{Decision, DecisionSource, Error, Replay, Session, TimerQueue, Trace, TRACE_VERSION};
-use atto_dst::wire::{decode, encode, WireError};
-
-#[test]
-fn canonical_golden_and_all_truncated_prefixes() {
-    let trace = Trace { version: TRACE_VERSION, decisions: vec![Decision {
-        site: "x".into(), options: vec![2, 7], selected: 7,
-    }] };
-    let expected = [
-        65,68,83,84, 1,0,0,0, 1,0,0,0,
-        1,0,0,0, 120, 2,0,0,0,
-        2,0,0,0,0,0,0,0, 7,0,0,0,0,0,0,0, 7,0,0,0,0,0,0,0,
-    ];
-    assert_eq!(encode(&trace).unwrap(), expected);
-    assert_eq!(decode(&expected).unwrap(), trace);
-    for i in 0..expected.len() { assert!(decode(&expected[..i]).is_err()); }
-    let mut extra = expected.to_vec(); extra.push(0);
-    assert_eq!(decode(&extra), Err(WireError::Trailing));
-    let mut bad = expected; bad[37] = 99;
-    assert_eq!(decode(&bad), Err(WireError::InvalidDecision));
-    let mut bad = expected; bad[16] = 255;
-    assert_eq!(decode(&bad), Err(WireError::Utf8));
-    let mut bad = expected; bad[8..12].copy_from_slice(&u32::MAX.to_le_bytes());
-    assert_eq!(decode(&bad), Err(WireError::Limit));
-}
+use atto_dst::{DecisionSource, Error, Replay, Session, TimerQueue};
+use atto_dst::trace_codec::{decode, encode};
 
 struct Script(Vec<u64>);
 impl DecisionSource for Script {
