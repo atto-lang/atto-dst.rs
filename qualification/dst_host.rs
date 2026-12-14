@@ -18,40 +18,89 @@ const TIMEOUT:u64=2;
 #[derive(Debug,Clone,PartialEq,Eq)]
 struct Outcome { order:Vec<u64>, terminals:usize, winner:u64 }
 
-fn run<S:DecisionSource>(s:&mut Session<S>, faulty:bool)->Result<Outcome,Error>{
-    let mut mailbox=Mailbox::new(1,15).unwrap();
-    let ticket=mailbox.reserve(&encode_value(&Value::SomeOk(42)).unwrap()).unwrap();
-    mailbox.commit(&ticket).unwrap();
-    let mut clock=VirtualTimerHost::new(0,1).unwrap();
-    assert_eq!(clock.arm_at(100),Ok(1));
-    assert_eq!(clock.advance_to(100,&mut []),Ok(0));
-    let mut outcome=Outcome{order:vec![],terminals:0,winner:0};
-    loop {
+struct Host {
+    mailbox:Mailbox,
+    clock:VirtualTimerHost,
+    outcome:Outcome,
+    faulty:bool,
+}
+impl Host {
+    fn new(faulty:bool)->Self {
+        let mut mailbox=Mailbox::new(1,15).unwrap();
+        let ticket=mailbox.reserve(&encode_value(&Value::SomeOk(42)).unwrap()).unwrap();
+        mailbox.commit(&ticket).unwrap();
+        let mut clock=VirtualTimerHost::new(0,1).unwrap();
+        assert_eq!(clock.arm_at(100),Ok(1));
+        assert_eq!(clock.advance_to(100,&mut []),Ok(0));
+        Self{mailbox,clock,outcome:Outcome{order:vec![],terminals:0,winner:0},faulty}
+    }
+    fn ready(&self)->Vec<u64>{
         let mut ready=Vec::new();
-        match mailbox.replay_head(){
+        match self.mailbox.replay_head(){
             ReplayHead::OpenEmpty=>{},
             ReplayHead::Message{serial:1,value:&Value::SomeOk(42)}=>ready.push(RESPONSE),
             other=>panic!("unexpected mailbox head: {other:?}"),
         }
-        match clock.next_due_at(100).unwrap(){
+        match self.clock.next_due_at(100).unwrap(){
             Some(Receipt{id:1,deadline_ns:100,observed_ns:100})=>ready.push(TIMEOUT),
-            None=>assert_eq!(clock.pending(),0),
+            None=>assert_eq!(self.clock.pending(),0),
             _=>panic!("unexpected timer receipt"),
         }
+        ready
+    }
+    fn execute(&mut self,choice:u64)->Result<(),Error>{
+        if !self.ready().contains(&choice){return Err(Error::InvalidChoice);}
+        match choice{
+            RESPONSE=>assert_eq!(self.mailbox.replay_poll(ReplayHead::Message{serial:1,value:&Value::SomeOk(42)}),Ok(PollOutcome::Message(Value::SomeOk(42)))),
+            TIMEOUT=>{let receipt=Receipt{id:1,deadline_ns:100,observed_ns:100};assert_eq!(self.clock.replay_one(100,receipt),Ok(receipt));}
+            _=>return Err(Error::InvalidChoice),
+        }
+        if self.outcome.winner==0{self.outcome.winner=choice;self.outcome.terminals+=1;}
+        else if self.faulty&&self.outcome.winner==TIMEOUT&&choice==RESPONSE{self.outcome.terminals+=1;}
+        self.outcome.order.push(choice);
+        Ok(())
+    }
+    // Fixture-specific canonical fields, not a generic runtime digest.
+    fn observation(&self)->atto_dst::observe::Observation{
+        let fields=[self.outcome.winner,self.outcome.terminals as u64,
+            self.mailbox.stats().bytes as u64,self.clock.pending() as u64];
+        let mut value=[0;32];
+        for (i,field) in fields.into_iter().enumerate(){value[i*8..i*8+8].copy_from_slice(&field.to_le_bytes());}
+        value
+    }
+}
+impl atto_dst::observe::RuntimeAdapter for Host {
+    type Fault=Error;
+    fn boundary(&mut self)->Result<atto_dst::observe::Boundary,Error>{
+        use atto_dst::observe::{Boundary,Terminal,TerminalKind};
+        let options=self.ready();
+        if options.is_empty(){
+            assert_eq!(self.mailbox.stats().bytes,0);
+            assert_eq!(self.clock.pending(),0);
+            Ok(Boundary::Terminal(Terminal{time:self.clock.now_ns() as u64,
+                kind:if self.outcome.terminals==1{TerminalKind::Pass}else{TerminalKind::Failure},
+                state:self.observation()}))
+        }else{
+            Ok(Boundary::Ready{time:self.clock.now_ns() as u64,site:"host.request-race.v1".into(),options})
+        }
+    }
+    fn dispatch(&mut self,choice:u64)->Result<atto_dst::observe::Observation,Error>{
+        self.execute(choice)?;
+        Ok(self.observation())
+    }
+}
+
+fn run<S:DecisionSource>(s:&mut Session<S>,faulty:bool)->Result<Outcome,Error>{
+    let mut host=Host::new(faulty);
+    loop{
+        let ready=host.ready();
         if ready.is_empty(){break;}
         let choice=s.choose("host.request-race.v1",&ready)?;
-        match choice{
-            RESPONSE=>assert_eq!(mailbox.replay_poll(ReplayHead::Message{serial:1,value:&Value::SomeOk(42)}),Ok(PollOutcome::Message(Value::SomeOk(42)))),
-            TIMEOUT=>{let receipt=Receipt{id:1,deadline_ns:100,observed_ns:100};assert_eq!(clock.replay_one(100,receipt),Ok(receipt));}
-            _=>unreachable!(),
-        }
-        if outcome.winner==0{outcome.winner=choice;outcome.terminals+=1;}
-        else if faulty&&outcome.winner==TIMEOUT&&choice==RESPONSE{outcome.terminals+=1;}
-        outcome.order.push(choice);
+        host.execute(choice)?;
     }
-    assert_eq!(mailbox.stats().bytes,0);
-    assert_eq!(clock.pending(),0);
-    Ok(outcome)
+    assert_eq!(host.mailbox.stats().bytes,0);
+    assert_eq!(host.clock.pending(),0);
+    Ok(host.outcome)
 }
 
 fn identity()->Identity{
@@ -97,4 +146,32 @@ fn divergence_and_budget_reject_before_dispatch(){
     let mut s=Session::new(atto_dst::Seeded::new(0),0);
     assert_eq!(run(&mut s,true),Err(Error::DecisionLimit));
     assert!(s.trace().decisions.is_empty());
+}
+
+#[test]
+fn actual_host_observation_receipts_reject_repaired_failure(){
+    use atto_dst::observe::{capture,verify,RunError,TerminalKind};
+    for faulty in [false,true]{
+        let mut count=0;
+        let summary=explore(2,2,|s|run(s,faulty),|trace,out|{
+            let mut original=Host::new(faulty);
+            let receipt=capture(&mut original,Replay::new(trace.clone()).unwrap(),2).unwrap();
+            assert_eq!(&original.outcome,out);
+            assert_eq!(receipt.trace,*trace);
+            assert_eq!(receipt.terminal.kind,if out.terminals==2{TerminalKind::Failure}else{TerminalKind::Pass});
+            for _ in 0..2{verify(&mut Host::new(faulty),&receipt).unwrap();}
+            if out.terminals==2{
+                let mut repaired=Host::new(false);
+                assert_eq!(verify(&mut repaired,&receipt),Err(RunError::Observation{step:1}));
+                assert_eq!(repaired.outcome.terminals,1);
+            }
+            let mut modified=receipt.clone();modified.steps[0].time+=1;
+            let mut fresh=Host::new(faulty);
+            assert!(verify(&mut fresh,&modified).is_err());
+            assert!(fresh.outcome.order.is_empty());
+            count+=1;
+        }).unwrap();
+        assert_eq!(summary,Summary{runs:2,complete:true});assert_eq!(count,2);
+    }
+    println!("DST_HOST_OBSERVATION_PASS orders=2 variants=2 strict_receipts=8");
 }
