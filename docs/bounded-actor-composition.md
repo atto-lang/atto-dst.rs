@@ -1,0 +1,3 @@
+# Bounded integrated actor verification
+
+Run `node scripts/check-actor-composition.mjs`. Two children, generations 0–1, at most three admitted IDs, aggregate data capacity two. Check conservation of accepted, delivered and retired work, per-incarnation FIFO, fencing of stale keys, reserved CONTROL notices, CONTROL-before-DATA, and failure stutter. Five invalid transitions serve as negative controls. This finite serial model does not prove implementation refinement, concurrent memory safety or unconditional liveness. The Rust integration tests separately exercise the actual cooperative implementation.
