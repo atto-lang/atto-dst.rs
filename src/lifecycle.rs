@@ -70,5 +70,6 @@ impl Lifecycle {
         e.state=State::Running;
         Ok(ActorKey { slot:key.slot,generation })
     }
+    pub(crate) fn peek_control(&self)->Option<Notice>{self.notices.front().copied()}
     pub fn pending_control(&self)->usize { self.notices.len() }
 }

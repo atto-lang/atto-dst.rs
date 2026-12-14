@@ -1,0 +1,3 @@
+# Integrated cooperative actor model
+
+`Actors` composes generation fencing, mailbox admission, terminal notification and restart. CONTROL always precedes DATA; it is a singleton recorded choice binding child slot, generation, terminal kind and supervisor. Failed choices leave queues unchanged. Stop returns retired queued payloads explicitly; no message crosses incarnation boundaries. Restart requires notice receipt. This is a serial harness with no real worker, actor turn, supervisor authentication, physical exit, or thread scheduler; returned payloads are owned by the caller and are not automatically destroyed. DATA decision IDs remain global model admission ordinals, not portable runtime IDs. Candidate policy only.
