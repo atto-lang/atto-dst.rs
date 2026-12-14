@@ -165,9 +165,11 @@ fn actual_host_observation_receipts_reject_repaired_failure(){
                 assert_eq!(verify(&mut repaired,&receipt),Err(RunError::Observation{step:1}));
                 assert_eq!(repaired.outcome.terminals,1);
             }
-            let mut modified=receipt.clone();modified.steps[0].time+=1;
+            let mut modified=receipt.clone();
+            for step in &mut modified.steps{step.time+=1;}
+            modified.terminal.time+=1;
             let mut fresh=Host::new(faulty);
-            assert!(verify(&mut fresh,&modified).is_err());
+            assert_eq!(verify(&mut fresh,&modified),Err(RunError::BoundaryTime{step:0}));
             assert!(fresh.outcome.order.is_empty());
             count+=1;
         }).unwrap();
