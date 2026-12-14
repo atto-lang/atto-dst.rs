@@ -1,0 +1,3 @@
+# Candidate cooperative lifecycle model
+
+A stable slot and monotonically increasing generation identify each actor incarnation. One terminal notice per child is reserved independently of ordinary messages. Stop rejects repeated terminal events; restart requires the harness to consume the supervisor notice first. Old-generation keys fail closed. This is a serial reference model, not a production actor lifecycle implementation, supervisor authentication, actual CONTROL scheduler integration, or a finalized restart policy. The harness must prioritize pop_control before data delivery; this module does not automatically coordinate with Mailboxes.
