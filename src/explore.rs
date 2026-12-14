@@ -24,14 +24,18 @@ pub enum ExploreError {
 pub struct PrefixSource {
     prefix: Vec<Decision>,
     cursor: usize,
+    failure: Option<Error>,
 }
 impl DecisionSource for PrefixSource {
     fn choose(&mut self, site: &str, options: &[u64]) -> Result<u64, Error> {
+        if let Some(error) = &self.failure { return Err(error.clone()); }
         if let Some(record) = self.prefix.get(self.cursor) {
             if record.site != site || record.options != options
                 || options.binary_search(&record.selected).is_err()
             {
-                return Err(Error::ReplayDiverged { index: self.cursor });
+                let error = Error::ReplayDiverged { index: self.cursor };
+                self.failure = Some(error.clone());
+                return Err(error);
             }
             self.cursor += 1;
             Ok(record.selected)
@@ -40,6 +44,7 @@ impl DecisionSource for PrefixSource {
         }
     }
     fn finish(&self) -> Result<(), Error> {
+        if let Some(error) = &self.failure { return Err(error.clone()); }
         let remaining = self.prefix.len() - self.cursor;
         if remaining == 0 {
             Ok(())
@@ -77,7 +82,7 @@ pub fn explore<T>(
     }
     let mut prefix = Vec::new();
     for runs in 1..=max_runs {
-        let mut session = Session::new(PrefixSource { prefix, cursor: 0 }, max_depth);
+        let mut session = Session::new(PrefixSource { prefix, cursor: 0, failure: None }, max_depth);
         let result = match run(&mut session) {
             Ok(value) => value,
             Err(error) => return Err(ExploreError::Model {

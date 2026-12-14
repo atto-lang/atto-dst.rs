@@ -85,3 +85,18 @@ fn missing_prefix_and_excess_depth_are_not_success() {
         other => panic!("unexpected outcome: {other:?}"),
     }
 }
+
+#[test]
+fn swallowed_prefix_divergence_cannot_report_complete() {
+    let mut runs=0;
+    let result=explore(2,2,|s| {
+        runs+=1;
+        if runs==1 { s.choose("root",&[1,2])?; }
+        else {
+            assert_eq!(s.choose("changed",&[1,2]),Err(Error::ReplayDiverged { index:0 }));
+            assert_eq!(s.choose("root",&[1,2]),Err(Error::ReplayDiverged { index:0 }));
+        }
+        Ok(())
+    },|_,_|{});
+    assert_eq!(result,Err(ExploreError::Prefix(Error::ReplayDiverged {index:0})));
+}

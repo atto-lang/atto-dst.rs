@@ -97,6 +97,7 @@ impl DecisionSource for Seeded {
 pub struct Replay {
     trace: Trace,
     cursor: usize,
+    failure: Option<Error>,
 }
 
 impl Replay {
@@ -104,21 +105,28 @@ impl Replay {
         if trace.version != TRACE_VERSION {
             return Err(Error::UnsupportedTraceVersion);
         }
-        Ok(Self { trace, cursor: 0 })
+        Ok(Self { trace, cursor: 0, failure: None })
     }
 }
 
 impl DecisionSource for Replay {
     fn choose(&mut self, site: &str, options: &[u64]) -> Result<u64, Error> {
-        let record = self.trace.decisions.get(self.cursor).ok_or(Error::ReplayExhausted)?;
-        if record.site != site || record.options != options || !options.contains(&record.selected) {
-            return Err(Error::ReplayDiverged { index: self.cursor });
+        if let Some(error) = &self.failure { return Err(error.clone()); }
+        let result = match self.trace.decisions.get(self.cursor) {
+            None => Err(Error::ReplayExhausted),
+            Some(record) if record.site != site || record.options != options
+                || !options.contains(&record.selected) =>
+                Err(Error::ReplayDiverged { index: self.cursor }),
+            Some(record) => Ok(record.selected),
+        };
+        match result {
+            Ok(selected) => { self.cursor += 1; Ok(selected) }
+            Err(error) => { self.failure = Some(error.clone()); Err(error) }
         }
-        self.cursor += 1;
-        Ok(record.selected)
     }
 
     fn finish(&self) -> Result<(), Error> {
+        if let Some(error) = &self.failure { return Err(error.clone()); }
         let remaining = self.trace.decisions.len() - self.cursor;
         if remaining == 0 {
             Ok(())
