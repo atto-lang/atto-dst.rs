@@ -5,3 +5,5 @@ This binary format stores choices, not arbitrary model state. All integers are u
 Use trace_codec::encode and trace_codec::decode to save and load a trace, then use Replay::new and Session::finish to check the complete run. The golden bytes in tests/trace_codec.rs are a candidate cross-backend fixture. Persist the original workload and build/configuration identity separately; the wire format is not authenticated and does not guarantee equivalent model state. A Session enforces the interchange site, record and byte limits before invoking its decision provider; manually constructed Trace values are independently validated by the codec.
 
 Future work: versioned workload identity envelope, actual actor runtime hooks, bounded exhaustive exploration and independent VM replay. No hosted test run or hypervisor is implemented by this format.
+
+Replay provider divergence or exhaustion is terminal for that provider instance: subsequent choices and finish report the first error even if the caller ignored it. Session preflight budget and option validation errors remain separate and may be retried without calling the provider.

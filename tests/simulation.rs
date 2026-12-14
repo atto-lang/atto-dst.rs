@@ -42,7 +42,8 @@ fn replay_detects_site_option_and_selection_changes() {
     let mut replay = Session::new(Replay::new(trace.clone()).unwrap(), 2);
     assert_eq!(replay.choose("other", &[1, 2]), Err(Error::ReplayDiverged { index: 0 }));
     assert_eq!(replay.choose("site", &[1, 3]), Err(Error::ReplayDiverged { index: 0 }));
-    assert_eq!(replay.finish(), Err(Error::ReplayTrailing { remaining: 1 }));
+    assert_eq!(replay.choose("site", &[1, 2]), Err(Error::ReplayDiverged { index: 0 }));
+    assert_eq!(replay.finish(), Err(Error::ReplayDiverged { index: 0 }));
     let mut invalid = trace.clone();
     invalid.decisions[0].selected = 99;
     let mut replay = Session::new(Replay::new(invalid).unwrap(), 1);
@@ -50,6 +51,7 @@ fn replay_detects_site_option_and_selection_changes() {
     let mut replay = Session::new(Replay::new(trace.clone()).unwrap(), 2);
     replay.choose("site", &[1, 2]).unwrap();
     assert_eq!(replay.choose("extra", &[1]), Err(Error::ReplayExhausted));
+    assert_eq!(replay.finish(), Err(Error::ReplayExhausted));
     let mut version = trace;
     version.version = TRACE_VERSION + 1;
     assert!(matches!(Replay::new(version), Err(Error::UnsupportedTraceVersion)));
@@ -99,4 +101,12 @@ fn sdk_choice_is_recordable_and_replayable() {
     let mut replay = Session::new(Replay::new(trace).unwrap(), 1);
     assert_eq!(replay.choose("sdk", &[11, 22, 33]).unwrap(), chosen);
     replay.finish().unwrap();
+}
+
+#[test]
+fn unconsumed_replay_still_reports_trailing() {
+    let mut source=Session::new(Seeded::new(0),1);
+    source.choose("site",&[1]).unwrap();
+    let replay=Session::new(Replay::new(source.finish().unwrap()).unwrap(),1);
+    assert_eq!(replay.finish(),Err(Error::ReplayTrailing {remaining:1}));
 }
