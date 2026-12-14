@@ -1,0 +1,3 @@
+# Bounded actor lifecycle verification
+
+Run `node scripts/check-lifecycle-model.mjs`. Exhaustively explore two children, generations 0–2, two terminal kinds, supervisor FIFO receipt, and restart. All stale/future generation operations must stutter. Check exactly one terminal notice for each stopped incarnation, receipt conservation, correct generation, no restart before receipt and bounded reserved notice capacity. Four intentionally corrupted states are negative controls. This finite abstract model omits actual actor threads, data queues, authentication, and liveness. It does not mechanically prove Rust refinement.
