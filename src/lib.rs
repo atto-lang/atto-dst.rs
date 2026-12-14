@@ -2,6 +2,7 @@
 //! Cooperative simulation primitives. No host scheduling or I/O is virtualized.
 
 pub mod explore;
+pub mod observe;
 pub mod minimize;
 pub mod mailbox;
 pub mod lifecycle;
