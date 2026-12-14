@@ -75,6 +75,20 @@ impl<T> Mailboxes<T> {
         Ok(())
     }
 
+    // Internal integration only: retire data and keep the registered slot.
+    pub(crate) fn retire(&mut self,actor:u64)->Result<Vec<Envelope<T>>,Admission>{
+        let m=self.actors.get_mut(&actor).ok_or(Admission::UnknownActor)?;
+        m.closed=true;
+        self.pending-=m.queue.len();
+        Ok(m.queue.drain(..).collect())
+    }
+    pub(crate) fn reopen_retired(&mut self,actor:u64)->Result<(),Admission>{
+        let m=self.actors.get_mut(&actor).ok_or(Admission::UnknownActor)?;
+        debug_assert!(m.closed&&m.queue.is_empty());
+        m.closed=false;
+        Ok(())
+    }
+
     pub fn pending(&self) -> usize { self.pending }
 
     pub fn send(&mut self, actor: u64, payload: T) -> Result<u64, Rejected<T>> {

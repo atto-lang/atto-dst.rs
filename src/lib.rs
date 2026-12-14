@@ -4,6 +4,8 @@
 pub mod explore;
 pub mod mailbox;
 pub mod lifecycle;
+pub mod actors;
+pub use actors::Actors;
 
 use std::collections::BTreeMap;
 use std::fmt;
