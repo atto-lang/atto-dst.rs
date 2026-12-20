@@ -91,7 +91,7 @@ fn main() {
     let source = {
         use atto_dst::antithesis::*;
         initialize();
-        setup_complete(&());
+        setup_complete(&Default::default());
         Antithesis
     };
     #[cfg(not(feature = "antithesis"))]
