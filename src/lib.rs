@@ -7,6 +7,7 @@ pub mod minimize;
 pub mod mailbox;
 pub mod lifecycle;
 pub mod actors;
+pub mod checkpoint;
 pub use actors::Actors;
 
 use std::collections::BTreeMap;

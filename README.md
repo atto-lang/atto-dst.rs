@@ -34,7 +34,7 @@ Stable decision sites and strictly increasing stable IDs are required. Replay va
 
 ## Antithesis
 
-Enable the `antithesis` Cargo feature. Call `atto_dst::antithesis::initialize()` at process startup and `setup_complete(&())` only once the system and workload are actually ready. Use `Session::new(atto_dst::antithesis::Antithesis, limit)` for choices. Call the re-exported assertion macros at stable assertion sites. Outside the hosted platform, SDK randomness may be nondeterministic; recorded local decisions can still be replayed.
+Enable the `antithesis` Cargo feature. Call `atto_dst::antithesis::initialize()` at process startup and `setup_complete(&Default::default())` only once the system and workload are actually ready. Use `Session::new(atto_dst::antithesis::Antithesis, limit)` for choices. Call the re-exported assertion macros at stable assertion sites. Outside the hosted platform, SDK randomness may be nondeterministic; recorded local decisions can still be replayed.
 
 References: [Rust SDK](https://antithesis.com/docs/reference/sdk/rust/), [launch API](https://antithesis.com/docs/reference/rest_api/), [environment](https://antithesis.com/docs/configuration/the_antithesis_environment/). No credentials or third-party uploads are required for local tests.
 

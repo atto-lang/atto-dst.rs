@@ -21,12 +21,14 @@ pub struct Rejected<T> {
 }
 
 #[derive(Debug, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct Envelope<T> {
     pub id: u64,
     pub actor: u64,
     pub payload: T,
 }
 
+#[derive(Clone)]
 struct Mailbox<T> {
     closed: bool,
     queue: VecDeque<Envelope<T>>,
@@ -128,5 +130,18 @@ impl<T> Mailboxes<T> {
             .and_then(|m| m.queue.pop_front()).ok_or(Error::InvalidChoice)?;
         self.pending -= 1;
         Ok(Some(envelope))
+    }
+}
+
+impl Mailboxes<(u64, u64)> {
+    pub(crate) fn fork_scalar(&self) -> Self {
+        Self {
+            actors: self.actors.clone(),
+            next_id: self.next_id,
+            pending: self.pending,
+            actor_limit: self.actor_limit,
+            per_actor_limit: self.per_actor_limit,
+            total_limit: self.total_limit,
+        }
     }
 }

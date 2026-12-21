@@ -57,3 +57,13 @@ impl<T> Actors<T> {
         Ok(Some(Event::Data{recipient,envelope}))
     }
 }
+
+impl Actors<(u64, u64)> {
+    pub(crate) fn fork_scalar(&self) -> Self {
+        Self {
+            life: self.life.clone(),
+            mail: self.mail.fork_scalar(),
+            keys: self.keys.clone(),
+        }
+    }
+}

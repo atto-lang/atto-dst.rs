@@ -11,10 +11,12 @@ pub enum StopKind { Cancelled, Panicked }
 pub struct Notice { pub child: ActorKey, pub supervisor: u64, pub kind: StopKind }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum State { Running, AwaitingNotice, Stopped }
+#[derive(Clone)]
 struct Entry { generation: u64, supervisor: u64, state: State }
 
 /// One reserved notice slot per registered child. A terminal event cannot
 /// be blocked by ordinary mail. Restart requires supervisor receipt first.
+#[derive(Clone)]
 pub struct Lifecycle {
     entries: BTreeMap<u64, Entry>,
     notices: VecDeque<Notice>,
