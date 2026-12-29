@@ -8,6 +8,7 @@ pub mod mailbox;
 pub mod lifecycle;
 pub mod actors;
 pub mod checkpoint;
+pub mod graph;
 pub use actors::Actors;
 
 use std::collections::BTreeMap;

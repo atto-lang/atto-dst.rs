@@ -67,3 +67,9 @@ impl Actors<(u64, u64)> {
         }
     }
 }
+
+impl<T> Actors<T> {
+    pub(crate) fn is_live(&self, key: ActorKey) -> bool {
+        self.life.admit(key).is_ok()
+    }
+}
